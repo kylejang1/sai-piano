@@ -16,10 +16,9 @@ export function sequenceFor(root, distance, direction) {
   if(direction==='both'||direction==='down')notes.push({midi:root-distance,role:'down',label:'아래쪽 음'});
   return notes.map(note=>({...note,tone:intervalPitch(root,note.midi,distance)}));
 }
-export function randomExercise(previousRoot, previousInterval, rng=Math.random) {
-  let root=48+Math.floor(rng()*24), interval=Math.floor(rng()*INTERVALS.length);
-  if(root===previousRoot&&interval===previousInterval)root=48+(root-48+1)%24;
-  return {root,interval};
+export function randomRoot(previousRoot, rng=Math.random) {
+  const root=48+Math.floor(rng()*24);
+  return root===previousRoot?48+(root-48+1)%24:root;
 }
 const KEY_NAMES={major:['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],minor:['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B']};
 export function keyInfo(tonic=0,mode='major') {
@@ -33,36 +32,42 @@ export function toneInKey(midi,key) {
   const letter=((position%7)+7)%7,octave=Math.floor(position/7),accidental=midi-((octave+1)*12+[0,2,4,5,7,9,11][letter]);
   return {name:'CDEFGAB'[letter]+(accidental>0?'♯'.repeat(accidental):'♭'.repeat(-accidental)),octave};
 }
-export function chordsFor(key,progression,low) {
-  const roots={IVVI:[0,3,4,0],IiiVI:[0,1,4,0],IviVI:[0,5,4,0]}[progression];
+export function chordsFor(key,progression,low,rng=Math.random) {
+  let roots={IVVI:[0,3,4,0],IiiVI:[0,1,4,0],IviVI:[0,5,4,0]}[progression];
+  if(progression==='random'){
+    const first=rng()<.5?0:5,preDominants=[1,2,3,5].filter(degree=>degree!==first);
+    roots=[first,preDominants[Math.floor(rng()*preDominants.length)],rng()<.7?4:6,0];
+  }
   const tonic=12*Math.floor((low-key.tonic)/12)+key.tonic-12;
   return roots.map(degree=>{
-    const degrees=[degree,(degree+2)%7,(degree+4)%7];
-    const raw=[degree,degree+2,degree+4].map(d=>tonic+key.scale[d%7]+Math.floor(d/7)*12);
+    const seventh=progression==='random'&&degree===4&&rng()<.5;
+    const chordDegrees=[degree,degree+2,degree+4,...(seventh?[degree+6]:[])];
+    const degrees=chordDegrees.map(d=>d%7);
+    const raw=chordDegrees.map(d=>tonic+key.scale[d%7]+Math.floor(d/7)*12);
     const third=raw[1]-raw[0],fifth=raw[2]-raw[0];
-    const suffix=fifth===6?'dim':fifth===8?'+':third===3?'m':'';
+    const suffix=seventh?'7':fifth===6?'dim':fifth===8?'+':third===3?'m':'';
     const roman=['I','II','III','IV','V','VI','VII'][degree];
-    return {degrees,name:toneInKey(raw[0],key).name+suffix,roman:third===3?roman.toLowerCase()+(fifth===6?'°':''):roman,notes:raw.map(midi=>midi>=low-2?midi-12:midi).sort((a,b)=>a-b)};
+    return {degrees,name:toneInKey(raw[0],key).name+suffix,roman:seventh?roman+'7':third===3?roman.toLowerCase()+(fifth===6?'°':''):roman+(fifth===8?'+':''),notes:raw.map(midi=>midi>=low-2?midi-12:midi).sort((a,b)=>a-b)};
   });
 }
 // Rhythm values are quarter-note beats; negative values are rests.
 const RHYTHMS={
   '4/4':{
     easy:[[1,1,1,1]],medium:[[1,1,.5,.5,1],[1.5,.5,1,1],[2,1,.5,.5]],
-    hard:[[.25,.25,.5,1,.5,.5,1],[1.5,.5,-.5,.5,1],[.5,1,.5,1.5,.5],[.5,.5,.5,.5,1,1]]
+    hard:[[.75,.25,.5,-.25,.25,.75,.25,1],[.5,.25,.25,.75,.25,-.5,.5,1],[.25,.5,.25,1.5,-.25,.25,.5,.5],[.25,.25,.5,1,.5,.5,1],[1.5,.5,-.5,.5,1]]
   },
   '3/4':{
     easy:[[1,1,1]],medium:[[1,.5,.5,1],[1.5,.5,1],[2,.5,.5]],
-    hard:[[.25,.25,.5,.5,.5,1],[1.5,-.5,.5,.5],[.5,1,.5,.5,.5]]
+    hard:[[.75,.25,-.25,.25,.5,.25,.25,.5],[.25,.5,.25,.75,.25,-.5,.5],[.25,.25,.5,.5,.5,1],[1.5,-.5,.5,.5]]
   },
   '6/8':{
     easy:[[1.5,1.5]],medium:[[1,.5,1,.5],[1.5,.5,.5,.5],[.5,1,1.5]],
-    hard:[[.25,.25,.5,.5,1,.5],[1,-.5,.5,.5,.5],[.5,.5,.5,.25,.25,.5,.5]]
+    hard:[[.75,.25,.5,.25,.25,.75,.25],[.25,.5,.25,-.5,.25,.25,.5,.5],[.25,.25,.5,.5,1,.5],[1,-.5,.5,.5,.5]]
   }
 };
-export function createMelody({octave=4,difficulty='hard',tonic=0,mode='major',meter='4/4',progression='IVVI'}={},rng=Math.random) {
-  const low=(octave+1)*12,high=low+12,key=keyInfo(tonic,mode),chords=chordsFor(key,progression,low);
-  const pool=Array.from({length:13},(_,i)=>low+i).filter(midi=>key.scale.includes(((midi-tonic)%12+12)%12));
+export function createMelody({octave=4,difficulty='hard',tonic=0,mode='major',meter='4/4',progression='random'}={},rng=Math.random) {
+  const low=(octave+1)*12,high=low+12,key=keyInfo(tonic,mode),chords=chordsFor(key,progression,low,rng);
+  const pool=Array.from({length:high-low+1},(_,i)=>low+i).filter(midi=>key.scale.includes(((midi-tonic)%12+12)%12));
   const tonicIndex=pool.findIndex(midi=>midi%12===tonic),patterns=RHYTHMS[meter][difficulty];
   const rhythm=Array.from({length:4},(_,bar)=>{
     let beat=0;
@@ -91,11 +96,31 @@ export function createMelody({octave=4,difficulty='hard',tonic=0,mode='major',me
     const midi=timing.rest?null:pool[positions[index++]];
     return {midi,tone:timing.rest?null:toneInKey(midi,key),...timing,role:'melody',label:`${timing.bar}마디${timing.rest?' 쉼표':''}`};
   });
+  if(difficulty==='hard'){
+    for(let bar=1;bar<=4;bar++){
+      const candidates=notes.filter((note,i)=>note.bar===bar&&!note.rest&&note.beats>=.5&&i>0&&i<notes.length-1);
+      const note=candidates[Math.floor(rng()*candidates.length)];
+      if(!note)continue;
+      const position=pool.indexOf(note.midi),neighbors=[position-1,position+1].filter(p=>p>=0&&p<pool.length);
+      const neighbor=neighbors[Math.floor(rng()*neighbors.length)];
+      const other=neighbors.find(p=>p!==neighbor)??neighbor+(neighbor-position);
+      const grace=rng()<.5?[neighbor]:[other,neighbor];
+      note.grace=grace.map(p=>({midi:pool[p],tone:toneInKey(pool[p],key)}));
+    }
+  }
   return {notes,key,chords,meter,beatsPerBar:meter==='4/4'?4:3};
 }
 export function noteOffsets(notes,secondsPerBeat) {
   let elapsed=0;
   return notes.map(note=>{const offset=elapsed;elapsed+=(note.beats??1)*secondsPerBeat;return offset;});
+}
+export function playbackEvents(notes,secondsPerBeat,ornaments=true) {
+  const offsets=noteOffsets(notes,secondsPerBeat);
+  return notes.flatMap((note,index)=>{
+    if(note.rest)return [];
+    const grace=ornaments?(note.grace??[]):[],step=grace.length?Math.min(.14,(note.beats??1)*secondsPerBeat*.25)/grace.length:0;
+    return [...grace,note].map((tone,i)=>({midi:tone.midi,index,time:offsets[index]+i*step,grace:i<grace.length}));
+  });
 }
 export function sampleFor(midi) {
   const sample=Math.max(24,Math.min(96,Math.round(midi/3)*3));

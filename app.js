@@ -1,4 +1,4 @@
-import {INTERVALS,pitch,sequenceFor,randomExercise,createMelody,sampleFor,noteName,noteOffsets,keyInfo} from './music.js';
+import {INTERVALS,pitch,sequenceFor,randomRoot,createMelody,sampleFor,noteName,noteOffsets,playbackEvents,keyInfo} from './music.js';
 
 const $=id=>document.getElementById(id);
 let root=60,interval=3,direction='both',tab='interval',exercise=createMelody(),melody=exercise.notes,displayNotes=[];
@@ -34,27 +34,26 @@ for(let midi=36;midi<=83;midi++) {
 }
 function render() {
   const sight=tab==='sight';
-  $('interval-panel').hidden=sight;$('sight-panel').hidden=!sight;$('sequence-area').hidden=sight;
+  $('interval-panel').hidden=sight;$('sight-panel').hidden=!sight;
   ['interval','sight'].forEach(name=>{const button=$(`tab-${name}`);button.setAttribute('aria-selected',String(tab===name));button.tabIndex=tab===name?0:-1;});
   $('intro-text').textContent=sight?'먼저 악보를 보고 불러보세요. 피아노로 한 음씩 확인할 수 있어요.':'음정을 고르고 건반을 누르면, 기준음에서 위로, 다시 기준음에서 아래로.';
+  $('random-interval').hidden=sight;$('sight-actions').hidden=!sight;
   $('reference').hidden=!sight;$('replay').textContent=sight?'▶  정답 듣기':'▶  다시 듣기';
   $('score-title').textContent=sight?'오늘의 네 마디':'지금 듣는 악보';
   $('score-description').textContent=sight?'첫 음을 듣고 불러본 다음, 정답 듣기를 눌러보세요.':'재생 중인 음표가 파란색으로 표시돼요.';
   $('piano-title').textContent=sight?'궁금한 음을 건반으로 확인해 보세요':'기준이 될 건반을 눌러보세요';
   $('practice-tip').textContent=sight?'노래하기 편한 음역을 고르세요. 새 악보는 소리 없이 만들어져요.':'위·아래 음은 모두 처음 누른 기준음에서 계산해요.';
   $('intervals').hidden=direction==='single';$('delay').disabled=direction==='single';
-  $('interval-hint').textContent=direction==='single'?'누른 건반 한 음만 재생해요. 랜덤 선택은 기준음만 바꿔요.':'랜덤 선택은 음정과 기준음을 함께 바꿔요.';
+  $('interval-hint').textContent=direction==='single'?'누른 건반 한 음만 재생해요. 랜덤 선택은 기준음만 바꿔요.':'랜덤 선택은 선택한 음정을 유지하고 기준음만 바꿔요.';
   document.querySelectorAll('[data-interval]').forEach(button=>button.setAttribute('aria-pressed',String(+button.dataset.interval===interval)));
   document.querySelectorAll('[data-direction]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.direction===direction)));
   keys.forEach((button,midi)=>{button.classList.toggle('selected',!sight&&midi===root);button.setAttribute('aria-pressed',String(!sight&&midi===root));});
   displayNotes=sight?melody:sequenceFor(root,INTERVALS[interval][2],direction);
   $('score-count').textContent=sight?`4마디 · ${melody.filter(note=>!note.rest).length}음`:`${displayNotes.length}음`;
-  $('sequence').classList.toggle('single',direction==='single');
-  if(!sight)$('sequence').innerHTML=displayNotes.map((note,index)=>`${index?`<div class="arrow" aria-hidden="true">→<small>${$('delay').value}초</small></div>`:''}<div class="note-card ${note.role}" data-step="${index}" data-note="${note.midi}"><div class="card-top"><span>${note.label}</span><span class="order">0${index+1}</span></div><div class="card-note">${note.tone.name}<sub>${note.tone.octave}</sub></div><div class="card-relation">${note.role==='root'?(index===0?'여기에서 시작':'다시 기준음으로'):INTERVALS[interval][0]+(note.role==='up'?' 위 ↑':' 아래 ↓')}</div></div>`).join('');
   const selected=pitch(root);$('selected-note').textContent=sight?'한 건반씩 들어볼 수 있어요':`기준음 ${selected.name}${selected.octave}`;
   if(sight){
     $('exercise-meta').textContent=`${exercise.key.name} ${exercise.key.mode==='major'?'장조':'단조'} · ${exercise.meter} · 4마디 · ${exercise.meter==='6/8'?'점4분음표':'4분음표'} = ${$('bpm').value}`;
-    const labels=exercise.key.mode==='major'?['I–IV–V–I','I–ii–V–I','I–vi–V–I']:['i–iv–V–i','i–ii°–V–i','i–VI–V–i'];
+    const labels=exercise.key.mode==='major'?['랜덤 · 종지 유지','I–IV–V–I','I–ii–V–I','I–vi–V–I']:['랜덤 · 종지 유지','i–iv–V–i','i–ii°–V–i','i–VI–V–i'];
     [...$('progression').options].forEach((option,i)=>option.textContent=labels[i]);
     [...$('tonic').options].forEach((option,i)=>option.textContent=keyInfo(i,$('mode').value).name);
   }
@@ -85,10 +84,14 @@ function renderScore() {
     if(barIndex===bars.length-1)stave.setEndBarType(VF.BarlineType.END);
     stave.setContext(drawing).draw();
     const staveNotes=notes.map(note=>{
-      const duration=({.25:'16',.5:'8',1:'q',1.5:'qd',2:'h'})[note.beats??1]+(note.rest?'r':'');
+      const duration=({.25:'16',.5:'8',.75:'8d',1:'q',1.5:'qd',2:'h'})[note.beats??1]+(note.rest?'r':'');
       const key=note.rest?(clef==='treble'?'b/4':'d/3'):`${note.tone.name.toLowerCase().replaceAll('♭','b').replaceAll('♯','#')}/${note.tone.octave}`;
       const rendered=new VF.StaveNote({clef,keys:[key],duration,autoStem:true});
-      if(note.beats===1.5)VF.Dot.buildAndAttach([rendered],{all:true});
+      if(note.beats===.75||note.beats===1.5)VF.Dot.buildAndAttach([rendered],{all:true});
+      if(note.grace){
+        const grace=note.grace.map(n=>new VF.GraceNote({clef,keys:[`${n.tone.name.toLowerCase().replaceAll('♭','b').replaceAll('♯','#')}/${n.tone.octave}`],duration:'16',slash:true}));
+        rendered.addModifier(new VF.GraceNoteGroup(grace,true).beamNotes(),0);
+      }
       return rendered;
     });
     const voice=new VF.Voice({numBeats:fullMelody?exercise.beatsPerBar:notes.length,beatValue:4}).addTickables(staveNotes);
@@ -98,27 +101,23 @@ function renderScore() {
     voice.draw(drawing,stave);beams.forEach(beam=>beam.setContext(drawing).draw());
     staveNotes.forEach((note,index)=>{
       const element=note.getSVGElement();element.dataset.scoreIndex=fullMelody?displayNotes.indexOf(notes[index]):index;
-      element.dataset.midi=notes[index].midi??'';element.dataset.rest=String(Boolean(notes[index].rest));element.dataset.beats=notes[index].beats??1;scoreNotes.push(element);
+      element.dataset.graceCount=notes[index].grace?.length??0;element.dataset.midi=notes[index].midi??'';element.dataset.rest=String(Boolean(notes[index].rest));element.dataset.beats=notes[index].beats??1;scoreNotes.push(element);
     });
     const svg=canvas.querySelector('svg');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.width='100%';svg.style.height='auto';svg.setAttribute('role','img');svg.setAttribute('aria-label',`${fullMelody?`${barIndex+1}마디, `:''}${notes.map(noteName).join(', ')}`);
     if(!fullMelody||$('show-names').checked){const names=document.createElement('div');names.className='note-names';names.innerHTML=notes.map((note,i)=>`<span style="left:${(staveNotes[i].getAbsoluteX()+5)/width*100}%">${noteName(note)}</span>`).join('');wrapper.append(names);}
   });
-  highlight(activeStep,false);
+  highlight(activeStep);
 }
-function highlight(index,follow=true) {
+function highlight(index,soundingMidi=displayNotes[index]?.midi) {
   activeStep=index;
-  document.querySelectorAll('[data-step]').forEach((card,i)=>card.classList.toggle('active',tab==='interval'&&i===index));
   scoreNotes.forEach((note,i)=>note.classList.toggle('playing-note',i===index));
   const currentBar=index<0?-1:(displayNotes[index]?.bar?displayNotes[index].bar-1:0);
   scoreBars.forEach((bar,i)=>bar.classList.toggle('playing',i===currentBar));
-  keys.forEach((key,midi)=>key.classList.toggle('sounding',index>=0&&displayNotes[index]?.midi===midi));
-  if(follow&&currentBar>=0){
-    const sheet=$('score-sheet'),bar=scoreBars[currentBar],area=sheet.getBoundingClientRect(),rect=bar.getBoundingClientRect();
-    if(rect.bottom>area.bottom||rect.top<area.top)sheet.scrollTop+=rect.top-area.top;
-  }
+  keys.forEach((key,midi)=>key.classList.toggle('sounding',index>=0&&soundingMidi===midi));
+
 }
 function stop(updateStatus=true) {
-  generation++;clearTimeout(animation);highlight(-1,false);
+  generation++;clearTimeout(animation);highlight(-1);
   const now=context?.currentTime??0;
   voices.forEach(({source,gain})=>{
     gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(0,now,.006);
@@ -153,7 +152,8 @@ async function play(notes,gap,indices=notes.map((_,i)=>i),harmony=false) {
     }
     // Resume inside the gesture before awaiting sample downloads (including iOS).
     await context.resume();
-    const samples=await Promise.all(notes.map(note=>note.rest?null:loadSample(note.midi)));
+    const events=playbackEvents(notes,gap,notes===melody);
+    const samples=await Promise.all(events.map(note=>loadSample(note.midi)));
     const chordSamples=harmony?await Promise.all(exercise.chords.map(chord=>Promise.all(chord.notes.map(loadSample)))):[];
     if(token!==generation)return;
     if(context.state!=='running')throw new Error('Audio unavailable');
@@ -161,23 +161,21 @@ async function play(notes,gap,indices=notes.map((_,i)=>i),harmony=false) {
     const start=context.currentTime+.04,duration=2.8;
     const offsets=noteOffsets(notes,gap),total=offsets.at(-1)+(notes.at(-1).beats??1)*gap;
     samples.forEach((sample,i)=>{
-      if(!sample)return;
-      // In sight singing, release before a written rest instead of sustaining across it.
-      const noteDuration=notes===melody?Math.max(.12,(notes[i].beats??1)*gap*.92):duration;
-      scheduleNote(sample,start+offsets[i],noteDuration);
+      scheduleNote(sample,start+events[i].time,duration,events[i].grace?.65:.85);
     });
     chordSamples.forEach((samples,bar)=>samples.forEach(sample=>scheduleNote(sample,start+bar*exercise.beatsPerBar*gap,exercise.beatsPerBar*gap*.9,.18)));
-    let previous=-2;
+    let previous=-2,previousEvent=-2;
     function tick(){
       if(token!==generation)return;
       const elapsed=context.currentTime-start;
       const active=elapsed>=0&&elapsed<total?offsets.findLastIndex(offset=>offset<=elapsed):-1;
-      if(active!==previous){
-        highlight(active<0?-1:indices[active]);previous=active;
+      const event=events.findLastIndex(event=>event.time<=elapsed);
+      if(active!==previous||event!==previousEvent){
+        highlight(active<0?-1:indices[active],events[event]?.index===active?events[event].midi:null);previous=active;previousEvent=event;
         if(active>=0)$('status').textContent=`${notes[active].label} · ${noteName(notes[active])} 재생 중`;
         else if(elapsed>=0)$('status').textContent='여음이 울리고 있어요';
       }
-      if(elapsed>=Math.max(total,offsets.at(-1)+(notes===melody?Math.max(.12,notes.at(-1).beats*gap*.92):duration))+.04){stop(false);$('status').textContent=tab==='sight'?'부른 음과 비교해 보세요. 다시 듣기도 가능해요.':'다른 건반을 눌러보거나 한 번 더 들어보세요.';return;}
+      if(elapsed>=Math.max(total,(events.at(-1)?.time??0)+duration)+.04){stop(false);$('status').textContent=tab==='sight'?'부른 음과 비교해 보세요. 다시 듣기도 가능해요.':'다른 건반을 눌러보거나 한 번 더 들어보세요.';return;}
       animation=setTimeout(tick,25);
     }
     tick();
@@ -207,7 +205,7 @@ function changeTab(next){stop();tab=next;render();$('status').textContent=tab===
 });
 document.querySelectorAll('[data-direction]').forEach(button=>button.addEventListener('click',()=>{stop();direction=button.dataset.direction;render();}));
 $('random-interval').addEventListener('click',()=>{
-  stop();const next=randomExercise(root,interval);if(direction==='single'&&next.root===root)next.root=48+(root-48+1)%24;root=next.root;if(direction!=='single')interval=next.interval;
+  stop();root=randomRoot(root);
   render();centerKeyboard();play(displayNotes,+$('delay').value);
 });
 function newMelody(){
@@ -221,7 +219,7 @@ for(const id of ['range','difficulty','tonic','mode','meter','progression'])$(id
 $('random-sight').addEventListener('click',()=>{
   $('tonic').value=String((+$('tonic').value+1+Math.floor(Math.random()*11))%12);
   $('mode').value=Math.random()<.5?'major':'minor';
-  $('progression').selectedIndex=($('progression').selectedIndex+1+Math.floor(Math.random()*2))%3;
+  $('progression').value='random';
   newMelody();
 });
 $('bpm').addEventListener('change',()=>{stop();render();});$('show-names').addEventListener('change',()=>renderScore());
@@ -237,6 +235,7 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('pagehide',()=>stop(false));
 let resizeTimer;
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>renderScore(),100);}).observe(document.querySelector('.score-panel'));
+document.querySelectorAll('.options').forEach(details=>details.open=!matchMedia('(max-width:700px)').matches);
 render();requestAnimationFrame(()=>centerKeyboard());
 try{
   await document.fonts.ready;
