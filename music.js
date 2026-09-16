@@ -54,24 +54,29 @@ export function chordsFor(key,progression,low,rng=Math.random) {
 const RHYTHMS={
   '4/4':{
     easy:[[1,1,1,1]],medium:[[1,1,.5,.5,1],[1.5,.5,1,1],[2,1,.5,.5]],
-    hard:[[.75,.25,.5,-.25,.25,.75,.25,1],[.5,.25,.25,.75,.25,-.5,.5,1],[.25,.5,.25,1.5,-.25,.25,.5,.5],[.25,.25,.5,1,.5,.5,1],[1.5,.5,-.5,.5,1]]
+    hard:[[1,.5,.5,.25,.25,.5,1],[.75,.25,1,1,1],[1,-.5,.5,.25,.25,.5,1]],
+    syncopated:[[1,.5,1,.5,1],[.5,1,.5,2]]
   },
   '3/4':{
     easy:[[1,1,1]],medium:[[1,.5,.5,1],[1.5,.5,1],[2,.5,.5]],
-    hard:[[.75,.25,-.25,.25,.5,.25,.25,.5],[.25,.5,.25,.75,.25,-.5,.5],[.25,.25,.5,.5,.5,1],[1.5,-.5,.5,.5]]
+    hard:[[1,.25,.25,.5,1],[.75,.25,1,1],[.5,.5,.25,.25,.5,-.5,.5]],
+    syncopated:[[.5,1,.5,1],[1,.5,1,.5]]
   },
   '6/8':{
     easy:[[1.5,1.5]],medium:[[1,.5,1,.5],[1.5,.5,.5,.5],[.5,1,1.5]],
-    hard:[[.75,.25,.5,.25,.25,.75,.25],[.25,.5,.25,-.5,.25,.25,.5,.5],[.25,.25,.5,.5,1,.5],[1,-.5,.5,.5,.5]]
+    hard:[[1,.5,.25,.25,.5,.5],[.75,.25,.5,1,.5],[.5,.5,.5,.25,.25,-.5,.5]],
+    syncopated:[[1,1,.5,.5],[.5,.5,1,.5,.5]]
   }
 };
 export function createMelody({octave=4,difficulty='hard',tonic=0,mode='major',meter='4/4',progression='random'}={},rng=Math.random) {
   const low=(octave+1)*12,high=low+12,key=keyInfo(tonic,mode),chords=chordsFor(key,progression,low,rng);
   const pool=Array.from({length:high-low+1},(_,i)=>low+i).filter(midi=>key.scale.includes(((midi-tonic)%12+12)%12));
   const tonicIndex=pool.findIndex(midi=>midi%12===tonic),patterns=RHYTHMS[meter][difficulty];
+  const syncopatedBar=difficulty==='hard'?1+Math.floor(rng()*2):-1;
   const rhythm=Array.from({length:4},(_,bar)=>{
     let beat=0;
-    const pattern=difficulty==='hard'&&bar===0?patterns[0]:patterns[Math.floor(rng()*patterns.length)];
+    const choices=bar===syncopatedBar?RHYTHMS[meter].syncopated:patterns;
+    const pattern=choices[Math.floor(rng()*choices.length)];
     return pattern.map(value=>{const note={bar:bar+1,beat,beats:Math.abs(value),rest:value<0};beat+=note.beats;return note;});
   }).flat();
   const sung=rhythm.filter(note=>!note.rest),positions=[tonicIndex],maxLeap={easy:2,medium:3,hard:4}[difficulty];

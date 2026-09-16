@@ -65,8 +65,7 @@ test('advanced practice adds chromatic notes and rhythms inside one octave with 
     const exercise=createMelody({},rng),notes=exercise.notes;
     assert.ok(notes.filter(n=>n.chromatic).length>=3);
     assert.ok(notes.every(n=>!n.grace));
-    assert.ok(notes.some(n=>n.beats===.75));
-    assert.ok(notes.some(n=>n.rest));
+    assert.ok(notes.some(n=>n.beats===.25));
     const events=playbackEvents(notes,.5),offsets=noteOffsets(notes,.5);
     assert.equal(events.length,notes.filter(n=>!n.rest).length);
     events.forEach((event,i)=>{
@@ -79,4 +78,14 @@ test('advanced practice adds chromatic notes and rhythms inside one octave with 
     assert.equal(exercise.chords.at(-1).roman,'I');
   }
   assert.ok(progressions.size>=10,`harmony variants: ${progressions.size}`);
+});
+
+test('advanced rhythms reserve syncopation for one middle bar',()=>{
+  for(const meter of ['4/4','3/4','6/8'])for(let seed=1;seed<=200;seed++){
+    let state=seed;const rng=()=>((state=(state*1664525+1013904223)>>>0)/4294967296);
+    const {notes}=createMelody({meter},rng),pulse=meter==='6/8'?1.5:1;
+    const syncopated=notes.filter(n=>!n.rest&&n.beat%pulse!==0&&n.beat+n.beats>(Math.floor(n.beat/pulse)+1)*pulse);
+    assert.equal(syncopated.length,1);
+    assert.ok([2,3].includes(syncopated[0].bar));
+  }
 });
