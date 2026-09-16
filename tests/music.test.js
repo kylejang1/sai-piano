@@ -28,12 +28,10 @@ test('vocal exercises keep key, rhythm, range, spelling and cadence across all s
     sung.forEach((note,i)=>{
       assert.ok(Number.isFinite(note.midi),JSON.stringify(exercise));
       assert.ok(note.midi>=low&&note.midi<=low+12);
-      assert.ok(key.scale.includes((note.midi-tonic+12)%12));
+      assert.equal(key.scale.includes((note.midi-tonic+12)%12),!note.chromatic);
+      if(note.chromatic)assert.equal(difficulty,'hard');
+      assert.equal(note.grace,undefined);
       if(i)assert.ok(Math.abs(note.midi-sung[i-1].midi)<=7);
-      for(const grace of note.grace??[]){
-        assert.ok(grace.midi>=low&&grace.midi<=low+12);
-        assert.ok(key.scale.includes((grace.midi-tonic+12)%12));
-      }
       const name=note.tone.name,accidental=[...name.slice(1)].reduce((sum,c)=>sum+(c==='♯'?1:-1),0);
       assert.equal((note.tone.octave+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[name[0]]+accidental,note.midi);
     });
@@ -60,22 +58,23 @@ test('random root changes only the pitch, including repeating RNG',()=>{
   assert.equal(randomRoot(48,()=>0),49);
   assert.equal(randomRoot(60,()=>.99999),71);
 });
-test('advanced practice adds ornaments and rhythms inside one octave with varied harmony',()=>{
+test('advanced practice adds chromatic notes and rhythms inside one octave with varied harmony',()=>{
   const progressions=new Set();
   for(let seed=1;seed<=200;seed++){
     let state=seed;const rng=()=>((state=(state*1664525+1013904223)>>>0)/4294967296);
     const exercise=createMelody({},rng),notes=exercise.notes;
-    assert.equal(notes.filter(n=>n.grace).length,4);
+    assert.ok(notes.filter(n=>n.chromatic).length>=3);
+    assert.ok(notes.every(n=>!n.grace));
     assert.ok(notes.some(n=>n.beats===.75));
     assert.ok(notes.some(n=>n.rest));
     const events=playbackEvents(notes,.5),offsets=noteOffsets(notes,.5);
-    assert.equal(events.length,notes.filter(n=>!n.rest).length+notes.reduce((sum,n)=>sum+(n.grace?.length??0),0));
+    assert.equal(events.length,notes.filter(n=>!n.rest).length);
     events.forEach((event,i)=>{
-      assert.ok(event.time>=offsets[event.index]);
+      assert.equal(event.time,offsets[event.index]);
+      assert.equal(event.midi,notes[event.index].midi);
       assert.ok(event.time<offsets[event.index]+notes[event.index].beats*.5);
       if(i)assert.ok(event.time>events[i-1].time);
     });
-    assert.equal(playbackEvents(notes,.5,false).length,notes.filter(n=>!n.rest).length);
     progressions.add(exercise.chords.map(c=>c.roman).join('-'));
     assert.equal(exercise.chords.at(-1).roman,'I');
   }

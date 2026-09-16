@@ -97,15 +97,22 @@ export function createMelody({octave=4,difficulty='hard',tonic=0,mode='major',me
     return {midi,tone:timing.rest?null:toneInKey(midi,key),...timing,role:'melody',label:`${timing.bar}마디${timing.rest?' 쉼표':''}`};
   });
   if(difficulty==='hard'){
-    for(let bar=1;bar<=4;bar++){
-      const candidates=notes.filter((note,i)=>note.bar===bar&&!note.rest&&note.beats>=.5&&i>0&&i<notes.length-1);
-      const note=candidates[Math.floor(rng()*candidates.length)];
-      if(!note)continue;
-      const position=pool.indexOf(note.midi),neighbors=[position-1,position+1].filter(p=>p>=0&&p<pool.length);
-      const neighbor=neighbors[Math.floor(rng()*neighbors.length)];
-      const other=neighbors.find(p=>p!==neighbor)??neighbor+(neighbor-position);
-      const grace=rng()<.5?[neighbor]:[other,neighbor];
-      note.grace=grace.map(p=>({midi:pool[p],tone:toneInKey(pool[p],key)}));
+    // Alter written notes, preserving their duration and the selected vocal range.
+    for(let bar=1;bar<=4;bar++)for(let count=0;count<2;count++){
+      const candidates=notes.flatMap((note,i)=>{
+        const previous=notes.slice(0,i).findLast(n=>!n.rest),next=notes.slice(i+1).find(n=>!n.rest);
+        if(note.bar!==bar||note.rest||note.chromatic||!previous||!next||previous.chromatic||next.chromatic)return [];
+        const accidental=[...note.tone.name.slice(1)].reduce((sum,c)=>sum+(c==='♯'?1:-1),0);
+        return [-1,1].flatMap(delta=>{
+          const midi=note.midi+delta,alteration=accidental+delta;
+          if(midi<low||midi>high||Math.abs(alteration)>1||key.scale.includes(((midi-tonic)%12+12)%12)||Math.abs(midi-previous.midi)>7||Math.abs(midi-next.midi)>7)return [];
+          return [{note,midi,tone:{name:note.tone.name[0]+(alteration===1?'♯':alteration===-1?'♭':''),octave:note.tone.octave},resolves:Math.abs(midi-next.midi)<=2}];
+        });
+      });
+      const resolving=candidates.filter(candidate=>candidate.resolves),choices=resolving.length?resolving:candidates;
+      if(!choices.length)break;
+      const chosen=choices[Math.floor(rng()*choices.length)];
+      Object.assign(chosen.note,{midi:chosen.midi,tone:chosen.tone,chromatic:true});
     }
   }
   return {notes,key,chords,meter,beatsPerBar:meter==='4/4'?4:3};
@@ -114,13 +121,9 @@ export function noteOffsets(notes,secondsPerBeat) {
   let elapsed=0;
   return notes.map(note=>{const offset=elapsed;elapsed+=(note.beats??1)*secondsPerBeat;return offset;});
 }
-export function playbackEvents(notes,secondsPerBeat,ornaments=true) {
+export function playbackEvents(notes,secondsPerBeat) {
   const offsets=noteOffsets(notes,secondsPerBeat);
-  return notes.flatMap((note,index)=>{
-    if(note.rest)return [];
-    const grace=ornaments?(note.grace??[]):[],step=grace.length?Math.min(.14,(note.beats??1)*secondsPerBeat*.25)/grace.length:0;
-    return [...grace,note].map((tone,i)=>({midi:tone.midi,index,time:offsets[index]+i*step,grace:i<grace.length}));
-  });
+  return notes.flatMap((note,index)=>note.rest?[]:[{midi:note.midi,index,time:offsets[index]}]);
 }
 export function sampleFor(midi) {
   const sample=Math.max(24,Math.min(96,Math.round(midi/3)*3));

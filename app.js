@@ -88,10 +88,6 @@ function renderScore() {
       const key=note.rest?(clef==='treble'?'b/4':'d/3'):`${note.tone.name.toLowerCase().replaceAll('♭','b').replaceAll('♯','#')}/${note.tone.octave}`;
       const rendered=new VF.StaveNote({clef,keys:[key],duration,autoStem:true});
       if(note.beats===.75||note.beats===1.5)VF.Dot.buildAndAttach([rendered],{all:true});
-      if(note.grace){
-        const grace=note.grace.map(n=>new VF.GraceNote({clef,keys:[`${n.tone.name.toLowerCase().replaceAll('♭','b').replaceAll('♯','#')}/${n.tone.octave}`],duration:'16',slash:true}));
-        rendered.addModifier(new VF.GraceNoteGroup(grace,true).beamNotes(),0);
-      }
       return rendered;
     });
     const voice=new VF.Voice({numBeats:fullMelody?exercise.beatsPerBar:notes.length,beatValue:4}).addTickables(staveNotes);
@@ -101,19 +97,19 @@ function renderScore() {
     voice.draw(drawing,stave);beams.forEach(beam=>beam.setContext(drawing).draw());
     staveNotes.forEach((note,index)=>{
       const element=note.getSVGElement();element.dataset.scoreIndex=fullMelody?displayNotes.indexOf(notes[index]):index;
-      element.dataset.graceCount=notes[index].grace?.length??0;element.dataset.midi=notes[index].midi??'';element.dataset.rest=String(Boolean(notes[index].rest));element.dataset.beats=notes[index].beats??1;scoreNotes.push(element);
+      element.dataset.chromatic=String(Boolean(notes[index].chromatic));element.dataset.midi=notes[index].midi??'';element.dataset.rest=String(Boolean(notes[index].rest));element.dataset.beats=notes[index].beats??1;scoreNotes.push(element);
     });
     const svg=canvas.querySelector('svg');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.width='100%';svg.style.height='auto';svg.setAttribute('role','img');svg.setAttribute('aria-label',`${fullMelody?`${barIndex+1}마디, `:''}${notes.map(noteName).join(', ')}`);
     if(!fullMelody||$('show-names').checked){const names=document.createElement('div');names.className='note-names';names.innerHTML=notes.map((note,i)=>`<span style="left:${(staveNotes[i].getAbsoluteX()+5)/width*100}%">${noteName(note)}</span>`).join('');wrapper.append(names);}
   });
   highlight(activeStep);
 }
-function highlight(index,soundingMidi=displayNotes[index]?.midi) {
+function highlight(index) {
   activeStep=index;
   scoreNotes.forEach((note,i)=>note.classList.toggle('playing-note',i===index));
   const currentBar=index<0?-1:(displayNotes[index]?.bar?displayNotes[index].bar-1:0);
   scoreBars.forEach((bar,i)=>bar.classList.toggle('playing',i===currentBar));
-  keys.forEach((key,midi)=>key.classList.toggle('sounding',index>=0&&soundingMidi===midi));
+  keys.forEach((key,midi)=>key.classList.toggle('sounding',index>=0&&displayNotes[index]?.midi===midi));
 
 }
 function stop(updateStatus=true) {
@@ -152,7 +148,7 @@ async function play(notes,gap,indices=notes.map((_,i)=>i),harmony=false) {
     }
     // Resume inside the gesture before awaiting sample downloads (including iOS).
     await context.resume();
-    const events=playbackEvents(notes,gap,notes===melody);
+    const events=playbackEvents(notes,gap);
     const samples=await Promise.all(events.map(note=>loadSample(note.midi)));
     const chordSamples=harmony?await Promise.all(exercise.chords.map(chord=>Promise.all(chord.notes.map(loadSample)))):[];
     if(token!==generation)return;
@@ -161,17 +157,16 @@ async function play(notes,gap,indices=notes.map((_,i)=>i),harmony=false) {
     const start=context.currentTime+.04,duration=2.8;
     const offsets=noteOffsets(notes,gap),total=offsets.at(-1)+(notes.at(-1).beats??1)*gap;
     samples.forEach((sample,i)=>{
-      scheduleNote(sample,start+events[i].time,duration,events[i].grace?.65:.85);
+      scheduleNote(sample,start+events[i].time,duration);
     });
     chordSamples.forEach((samples,bar)=>samples.forEach(sample=>scheduleNote(sample,start+bar*exercise.beatsPerBar*gap,exercise.beatsPerBar*gap*.9,.18)));
-    let previous=-2,previousEvent=-2;
+    let previous=-2;
     function tick(){
       if(token!==generation)return;
       const elapsed=context.currentTime-start;
       const active=elapsed>=0&&elapsed<total?offsets.findLastIndex(offset=>offset<=elapsed):-1;
-      const event=events.findLastIndex(event=>event.time<=elapsed);
-      if(active!==previous||event!==previousEvent){
-        highlight(active<0?-1:indices[active],events[event]?.index===active?events[event].midi:null);previous=active;previousEvent=event;
+      if(active!==previous){
+        highlight(active<0?-1:indices[active]);previous=active;
         if(active>=0)$('status').textContent=`${notes[active].label} · ${noteName(notes[active])} 재생 중`;
         else if(elapsed>=0)$('status').textContent='여음이 울리고 있어요';
       }
