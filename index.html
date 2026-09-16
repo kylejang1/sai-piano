@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#edf1f5"><meta name="description" content="피아노 건반과 악보로 배우는 음정, 노래하기 좋은 네 마디 랜덤 시창 연습.">
+<title>사이 — 피아노와 시창 연습</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css">
+<script src="vendor/vexflow.js" defer></script><script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="app">
+<header class="masthead"><a class="brand" href="./" aria-label="사이 홈"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>사이</strong><span>피아노 · 음정 · 시창</span></a><span class="sound-badge">● &nbsp; 그랜드 피아노</span></header>
+<section class="intro"><h1>음과 음 사이를 들어보세요.</h1><p id="intro-text">음정을 고르고 건반을 누르면, 기준음에서 위로, 다시 기준음에서 아래로.</p></section>
+<div class="tabs" role="tablist" aria-label="연습 종류"><button id="tab-interval" role="tab" aria-controls="interval-panel" aria-selected="true">음정 연습</button><button id="tab-sight" role="tab" aria-controls="sight-panel" aria-selected="false" tabindex="-1">랜덤 시창 <span>4마디</span></button></div>
+<section id="interval-panel" role="tabpanel" aria-labelledby="tab-interval" class="panel">
+<div class="panel-head"><h2>어떤 음정을 들어볼까요?</h2><button class="secondary random" id="random-interval">⤨ &nbsp; 랜덤 선택</button></div>
+<div class="intervals" role="group" aria-label="음정 선택" id="intervals"></div>
+<div class="settings"><div class="direction"><span class="label">재생 방향</span><div class="segmented" role="group" aria-label="재생 방향"><button data-direction="both" aria-pressed="true">위 → 아래</button><button data-direction="up" aria-pressed="false">위만 ↑</button><button data-direction="down" aria-pressed="false">아래만 ↓</button><button data-direction="single" aria-pressed="false">한 음</button></div></div><label class="tempo"><span class="label">음 사이 간격</span><select id="delay"><option value="0.5">0.5초</option><option value="1" selected>1초</option><option value="1.5">1.5초</option><option value="2">2초</option></select></label></div>
+<p id="interval-hint" class="control-hint">랜덤 선택은 음정과 기준음을 함께 바꿔요.</p>
+</section>
+<section id="sight-panel" role="tabpanel" aria-labelledby="tab-sight" class="panel" hidden>
+<div class="panel-head"><div><h2>악보를 보고, 먼저 불러보세요.</h2><p class="subtext" id="exercise-meta">C 장조 · 4/4 · 4마디</p></div><div class="new-actions"><button class="secondary" id="random-sight">조성·화성 랜덤</button><button class="secondary random" id="new-melody">⤨ &nbsp; 새 악보</button></div></div>
+<div class="sight-settings"><label>난이도<select id="difficulty"><option value="easy">기본 · 순차 진행</option><option value="medium">보통 · 리듬과 도약</option><option value="hard" selected>전공 · 혼합 리듬·도약</option></select></label><label>으뜸음<select id="tonic"></select></label><label>조성<select id="mode"><option value="major">장조</option><option value="minor">단조 · 화성단음계</option></select></label><label>박자<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label><label>화성 진행<select id="progression"><option value="IVVI">I–IV–V–I</option><option value="IiiVI">I–ii–V–I</option><option value="IviVI">I–vi–V–I</option></select></label><label>음역<select id="range"><option value="3">낮게 · C3–C4</option><option value="4" selected>보통 · C4–C5</option><option value="5">높게 · C5–C6</option></select></label><label>빠르기<select id="bpm"><option value="60">느리게 · 60 BPM</option><option value="80" selected>보통 · 80 BPM</option><option value="100">빠르게 · 100 BPM</option><option value="120">빠르게 · 120 BPM</option></select></label><label class="checkbox"><input type="checkbox" id="show-names">음 이름 보기</label><label class="checkbox"><input type="checkbox" id="accompaniment" checked>피아노 화성 반주</label></div>
+<p class="control-hint">선택한 화성 위에서 도약·점음표·8분·16분음표·쉼표를 연습해요. 큰 도약 뒤에는 가까운 음으로 이어져요.</p>
+</section>
+<section id="sequence-area" class="sequence-area" aria-label="재생할 음"><div class="sequence" id="sequence"></div></section>
+<section class="score-panel" aria-labelledby="score-title"><div class="score-head"><div><h2 id="score-title">지금 듣는 악보</h2><p class="subtext" id="score-description">재생 중인 음표가 파란색으로 표시돼요.</p></div><span class="score-count" id="score-count">4음</span></div><div class="score-sheet" id="score-sheet" tabindex="0" aria-label="악보"><p class="loading">악보를 준비하고 있어요…</p></div></section>
+<section class="piano-panel" aria-label="피아노"><div class="piano-head"><h2 id="piano-title">기준이 될 건반을 눌러보세요</h2><div class="legend"><span><i class="dot"></i>기준음</span><span><i class="dot live"></i>재생 중</span></div></div><div class="keyboard-scroll" id="keyboard-scroll"><div class="keyboard" id="keyboard" role="group" aria-label="피아노 건반 C2부터 B5까지"></div></div><div class="piano-foot"><span>좌우로 밀어서 이동 · C4 = 가운데 도</span><span id="selected-note">기준음 C4</span></div></section>
+<div class="transport"><div class="transport-top"><span class="status" id="status" role="status">건반을 눌러 시작하세요</span><label class="volume"><span>음량</span><input id="volume" type="range" min="0" max="100" value="65" aria-label="음량"><span id="volume-value">65%</span></label></div><div class="actions"><button id="reference" class="secondary" hidden>♪ &nbsp; 첫 음 듣기</button><button id="stop" class="secondary" disabled>■ &nbsp; 정지</button><button id="replay" class="primary">▶ &nbsp; 다시 듣기</button></div></div>
+<footer class="footnote"><span id="practice-tip">위·아래 음은 모두 처음 누른 기준음에서 계산해요.</span><br><span class="shortcuts"><kbd>Space</kbd> 재생 &nbsp;·&nbsp; <kbd>Esc</kbd> 정지 &nbsp;·&nbsp; </span><a href="credits.html">피아노 음원 및 라이선스</a></footer>
+</main>
+</body></html>

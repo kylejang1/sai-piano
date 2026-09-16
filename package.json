@@ -1,0 +1,11 @@
+{
+  "name": "sai-piano",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Piano intervals and singable four-bar sight-singing practice",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8765 --bind 127.0.0.1"
+  }
+}
