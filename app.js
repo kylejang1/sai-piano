@@ -12,7 +12,7 @@ INTERVALS.forEach(([name,short],index)=>{
   const button=document.createElement('button');
   button.className='interval';button.dataset.interval=index;
   button.innerHTML=`<span>${name}</span><small>${short}</small>`;
-  button.addEventListener('click',()=>{stop();interval=index;render();});
+  button.addEventListener('click',()=>{stop();interval=index;render();if($('auto-random').checked)play(displayNotes,+$('delay').value);});
   $('intervals').append(button);
 });
 let whiteIndex=0;
@@ -161,7 +161,12 @@ async function play(notes,gap,indices=notes.map((_,i)=>i),harmony=false) {
         if(active>=0)$('status').textContent=`${notes[active].label} · ${noteName(notes[active])} 재생 중`;
         else if(elapsed>=0)$('status').textContent='여음이 울리고 있어요';
       }
-      if(elapsed>=Math.max(total,(events.at(-1)?.time??0)+duration)+.04){stop(false);$('status').textContent=tab==='sight'?'부른 음과 비교해 보세요. 다시 듣기도 가능해요.':'다른 건반을 눌러보거나 한 번 더 들어보세요.';return;}
+      if(elapsed>=Math.max(total,(events.at(-1)?.time??0)+duration)+.04){
+        const repeat=tab==='interval'&&$('auto-random').checked;
+        stop(false);$('status').textContent=tab==='sight'?'부른 음과 비교해 보세요. 다시 듣기도 가능해요.':'다른 건반을 눌러보거나 한 번 더 들어보세요.';
+        if(repeat){$('stop').disabled=false;animation=setTimeout(()=>playInterval(true),1000);}
+        return;
+      }
       animation=setTimeout(tick,25);
     }
     tick();
@@ -176,11 +181,15 @@ function replay(){
   if(tab==='sight')play(melody,60/+$('bpm').value/(exercise.meter==='6/8'?1.5:1),undefined,$('accompaniment').checked);
   else play(displayNotes,+$('delay').value);
 }
+function playInterval(randomize=false){
+  if(randomize)root=randomRoot(root);
+  render();centerKeyboard();play(displayNotes,+$('delay').value);
+}
 function centerKeyboard(midi=root){
   const scroll=$('keyboard-scroll'),key=keys.get(midi);if(!key)return;
   scroll.scrollLeft=key.offsetLeft-scroll.clientWidth/2+key.offsetWidth/2;
 }
-function changeTab(next){stop();tab=next;render();}
+function changeTab(next){stop();if(next==='sight')$('auto-random').checked=false;tab=next;render();}
 ['interval','sight'].forEach(name=>{
   $(`tab-${name}`).addEventListener('click',()=>changeTab(name));
   $(`tab-${name}`).addEventListener('keydown',event=>{
@@ -189,10 +198,12 @@ function changeTab(next){stop();tab=next;render();}
     }
   });
 });
-document.querySelectorAll('[data-direction]').forEach(button=>button.addEventListener('click',()=>{stop();direction=button.dataset.direction;render();}));
+document.querySelectorAll('[data-direction]').forEach(button=>button.addEventListener('click',()=>{stop();direction=button.dataset.direction;render();if($('auto-random').checked)play(displayNotes,+$('delay').value);}));
 $('random-interval').addEventListener('click',()=>{
-  stop();root=randomRoot(root);
-  render();centerKeyboard();play(displayNotes,+$('delay').value);
+  stop();playInterval(true);
+});
+$('auto-random').addEventListener('change',()=>{
+  stop();if($('auto-random').checked)playInterval(true);
 });
 function newMelody(){
   stop();const options={octave:+$('range').value,difficulty:$('difficulty').value,tonic:+$('tonic').value,mode:$('mode').value,meter:$('meter').value,progression:$('progression').value};
@@ -211,12 +222,12 @@ $('random-sight').addEventListener('click',()=>{
 $('bpm').addEventListener('change',()=>{stop();render();});$('show-names').addEventListener('change',()=>renderScore());
 $('accompaniment').addEventListener('change',()=>stop());
 $('reference').addEventListener('click',()=>{stop();render();play([melody[0]],1,[0]);});
-$('delay').addEventListener('change',()=>{stop();render();});
+$('delay').addEventListener('change',()=>{stop();render();if($('auto-random').checked)play(displayNotes,+$('delay').value);});
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=`${$('volume').value}%`;if(master)master.gain.setTargetAtTime(+$('volume').value/100,context.currentTime,.02);});
-$('replay').addEventListener('click',replay);$('stop').addEventListener('click',()=>{stop();$('status').textContent='재생을 멈췄어요';});
+$('replay').addEventListener('click',replay);$('stop').addEventListener('click',()=>{$('auto-random').checked=false;stop();$('status').textContent='재생을 멈췄어요';});
 for(const type of ['pointerdown','mousedown'])document.querySelector('.transport').addEventListener(type,event=>{if(event.target.closest('button'))event.preventDefault();});
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){stop();$('status').textContent='재생을 멈췄어요';}
+  if(event.key==='Escape'){$('auto-random').checked=false;stop();$('status').textContent='재생을 멈췄어요';}
   if(event.code==='Space'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.target.closest('button,input,select,textarea')){event.preventDefault();replay();}
 });
 window.addEventListener('pagehide',()=>stop(false));
