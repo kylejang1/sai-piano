@@ -25,7 +25,7 @@ for(let midi=36;midi<=83;midi++) {
   button.addEventListener('click',()=>{
     if(tab==='sight') {
       const note={midi,tone:pitch(midi),role:'root',label:'건반 음'};
-      stop();displayNotes=[note];renderScore();$('score-title').textContent='눌러 본 건반';$('score-count').textContent='1음';
+      stop();displayNotes=[note];renderScore();
       play([note],1);
     } else {root=midi;stop();render();play(displayNotes,+$('delay').value);}
   });
@@ -36,23 +36,14 @@ function render() {
   const sight=tab==='sight';
   $('interval-panel').hidden=sight;$('sight-panel').hidden=!sight;
   ['interval','sight'].forEach(name=>{const button=$(`tab-${name}`);button.setAttribute('aria-selected',String(tab===name));button.tabIndex=tab===name?0:-1;});
-  $('intro-text').textContent=sight?'먼저 악보를 보고 불러보세요. 피아노로 한 음씩 확인할 수 있어요.':'음정을 고르고 건반을 누르면, 기준음에서 위로, 다시 기준음에서 아래로.';
   $('random-interval').hidden=sight;$('sight-actions').hidden=!sight;
   $('reference').hidden=!sight;$('replay').textContent=sight?'▶  정답 듣기':'▶  다시 듣기';
-  $('score-title').textContent=sight?'오늘의 네 마디':'지금 듣는 악보';
-  $('score-description').textContent=sight?'첫 음을 듣고 불러본 다음, 정답 듣기를 눌러보세요.':'재생 중인 음표가 파란색으로 표시돼요.';
-  $('piano-title').textContent=sight?'궁금한 음을 건반으로 확인해 보세요':'기준이 될 건반을 눌러보세요';
-  $('practice-tip').textContent=sight?'노래하기 편한 음역을 고르세요. 새 악보는 소리 없이 만들어져요.':'위·아래 음은 모두 처음 누른 기준음에서 계산해요.';
   $('intervals').hidden=direction==='single';$('delay').disabled=direction==='single';
-  $('interval-hint').textContent=direction==='single'?'누른 건반 한 음만 재생해요. 랜덤 선택은 기준음만 바꿔요.':'랜덤 선택은 선택한 음정을 유지하고 기준음만 바꿔요.';
   document.querySelectorAll('[data-interval]').forEach(button=>button.setAttribute('aria-pressed',String(+button.dataset.interval===interval)));
   document.querySelectorAll('[data-direction]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.direction===direction)));
   keys.forEach((button,midi)=>{button.classList.toggle('selected',!sight&&midi===root);button.setAttribute('aria-pressed',String(!sight&&midi===root));});
   displayNotes=sight?melody:sequenceFor(root,INTERVALS[interval][2],direction);
-  $('score-count').textContent=sight?`4마디 · ${melody.filter(note=>!note.rest).length}음`:`${displayNotes.length}음`;
-  const selected=pitch(root);$('selected-note').textContent=sight?'한 건반씩 들어볼 수 있어요':`기준음 ${selected.name}${selected.octave}`;
   if(sight){
-    $('exercise-meta').textContent=`${exercise.key.name} ${exercise.key.mode==='major'?'장조':'단조'} · ${exercise.meter} · 4마디 · ${exercise.meter==='6/8'?'점4분음표':'4분음표'} = ${$('bpm').value}`;
     const labels=exercise.key.mode==='major'?['랜덤 · 종지 유지','I–IV–V–I','I–ii–V–I','I–vi–V–I']:['랜덤 · 종지 유지','i–iv–V–i','i–ii°–V–i','i–VI–V–i'];
     [...$('progression').options].forEach((option,i)=>option.textContent=labels[i]);
     [...$('tonic').options].forEach((option,i)=>option.textContent=keyInfo(i,$('mode').value).name);
@@ -119,7 +110,7 @@ function stop(updateStatus=true) {
     gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(0,now,.006);
     try{source.stop(now+.03);}catch{}
   });voices=[];$('stop').disabled=true;
-  if(updateStatus){$('status').classList.remove('error');$('status').textContent=tab==='sight'?'먼저 악보를 보고 불러보세요':'건반을 눌러 시작하세요';}
+  if(updateStatus){$('status').classList.remove('error');$('status').textContent='';}
 }
 async function loadSample(midi) {
   const sample=sampleFor(midi);
@@ -189,7 +180,7 @@ function centerKeyboard(midi=root){
   const scroll=$('keyboard-scroll'),key=keys.get(midi);if(!key)return;
   scroll.scrollLeft=key.offsetLeft-scroll.clientWidth/2+key.offsetWidth/2;
 }
-function changeTab(next){stop();tab=next;render();$('status').textContent=tab==='sight'?'첫 음을 듣고, 악보를 보며 불러보세요.':'건반을 눌러 시작하세요';}
+function changeTab(next){stop();tab=next;render();}
 ['interval','sight'].forEach(name=>{
   $(`tab-${name}`).addEventListener('click',()=>changeTab(name));
   $(`tab-${name}`).addEventListener('keydown',event=>{
@@ -223,6 +214,7 @@ $('reference').addEventListener('click',()=>{stop();render();play([melody[0]],1,
 $('delay').addEventListener('change',()=>{stop();render();});
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=`${$('volume').value}%`;if(master)master.gain.setTargetAtTime(+$('volume').value/100,context.currentTime,.02);});
 $('replay').addEventListener('click',replay);$('stop').addEventListener('click',()=>{stop();$('status').textContent='재생을 멈췄어요';});
+for(const type of ['pointerdown','mousedown'])document.querySelector('.transport').addEventListener(type,event=>{if(event.target.closest('button'))event.preventDefault();});
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'){stop();$('status').textContent='재생을 멈췄어요';}
   if(event.code==='Space'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.target.closest('button,input,select,textarea')){event.preventDefault();replay();}
